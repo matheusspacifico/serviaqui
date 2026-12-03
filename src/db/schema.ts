@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   pgTable,
   text,
@@ -9,6 +9,7 @@ import {
   index,
   uniqueIndex,
   primaryKey,
+  check,
 } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
@@ -136,6 +137,34 @@ export const contactEvent = pgTable(
   ],
 );
 
+export const review = pgTable(
+  "review",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    providerId: text("provider_id")
+      .notNull()
+      .references(() => providerProfile.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    rating: integer("rating").notNull(),
+    comment: text("comment"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("review_provider_user_uidx").on(table.providerId, table.userId),
+    index("review_provider_updated_idx").on(table.providerId, table.updatedAt),
+    index("review_user_idx").on(table.userId),
+    check("review_rating_check", sql`${table.rating} between 1 and 5`),
+  ],
+);
+
 export const serviceCategory = pgTable("service_category", {
   slug: text("slug").primaryKey(),
   name: text("name").notNull().unique(),
@@ -236,6 +265,7 @@ export const userRelations = relations(user, ({ one, many }) => ({
   accounts: many(account),
   providerProfile: one(providerProfile),
   contactEvents: many(contactEvent),
+  reviews: many(review),
 }));
 
 export const sessionRelations = relations(session, ({ one }) => ({
@@ -262,6 +292,7 @@ export const providerProfileRelations = relations(
     services: many(providerService),
     areas: many(providerArea),
     contactEvents: many(contactEvent),
+    reviews: many(review),
   }),
 );
 
@@ -272,6 +303,17 @@ export const contactEventRelations = relations(contactEvent, ({ one }) => ({
   }),
   user: one(user, {
     fields: [contactEvent.userId],
+    references: [user.id],
+  }),
+}));
+
+export const reviewRelations = relations(review, ({ one }) => ({
+  provider: one(providerProfile, {
+    fields: [review.providerId],
+    references: [providerProfile.id],
+  }),
+  user: one(user, {
+    fields: [review.userId],
     references: [user.id],
   }),
 }));
