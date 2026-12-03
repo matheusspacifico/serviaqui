@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { StarIcon } from "lucide-react";
+import { formatRating } from "@/lib/reputation";
 import { cn } from "@/lib/utils";
 
 type RatingStarsProps = {
@@ -26,7 +27,7 @@ export function RatingStars({
     return (
       <div
         role="img"
-        aria-label={`Nota ${value.toFixed(1)} de 5`}
+        aria-label={`Nota ${formatRating(value)} de 5`}
         className={cn("inline-flex gap-0.5", className)}
       >
         {[1, 2, 3, 4, 5].map((star) => (

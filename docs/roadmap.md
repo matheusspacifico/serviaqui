@@ -52,11 +52,11 @@ Ordem segue as dependências do cronograma.
 
 ## Fase 5 — Avaliação (pacote 3.1)
 
-- [ ] T5.1 Tabela `review` (nota 1–5, comentário, cliente, prestador) — AT18
-- [ ] T5.2 Tela/dialog de avaliação com `RatingStars` — AT18
-- [ ] T5.3 Recalcular média e contagem no perfil — AT19
-- [ ] T5.4 Exibir reputação no perfil e na busca — AT19
-- [ ] T5.5 Teste do cálculo de reputação — AT20
+- [x] T5.1 Tabela `review` (nota 1–5, comentário, cliente, prestador) — AT18
+- [x] T5.2 Tela/dialog de avaliação com `RatingStars` — AT18
+- [x] T5.3 Recalcular média e contagem no perfil — AT19
+- [x] T5.4 Exibir reputação no perfil e na busca — AT19
+- [x] T5.5 Teste do cálculo de reputação — AT20
 
 ## Fase 6 — Requisitos não funcionais
 

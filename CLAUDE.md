@@ -1,7 +1,7 @@
 # ServiAqui
 
 Marketplace de prestadores de serviço (projeto de faculdade).
-Estado atual: stack, autenticação, design system, perfil do prestador (cadastro/edição em `/dashboard/prestador`, página pública em `/prestador/[id]`), busca geolocalizada em `/buscar` (por distância ou por bairro) e contato por WhatsApp ou telefone com registro do evento. Avaliação ainda não existe.
+Estado atual: stack, autenticação, design system, perfil do prestador (cadastro/edição em `/dashboard/prestador`, página pública em `/prestador/[id]`), busca geolocalizada em `/buscar` (por distância ou por bairro), contato por WhatsApp ou telefone com registro do evento e avaliação (nota 1–5 e comentário) com reputação no perfil e na busca.
 
 ## Stack
 
@@ -22,7 +22,7 @@ src/
     reset-password
     dashboard/              rota protegida (requireSession)
       prestador/            criar/editar perfil: page.tsx, provider-profile-form.tsx, actions.ts
-    prestador/[id]/         página pública do perfil (sem sessão; nunca consulta o telefone)
+    prestador/[id]/         página pública do perfil (sem sessão; nunca consulta o telefone); actions.ts tem contato e submitReview
     buscar/                 busca pública: page.tsx (server), search-form.tsx (client), actions.ts
   app/design/               vitrine do design system
   components/               componentes de domínio
@@ -52,6 +52,7 @@ src/
     geo-places.ts           ensurePlaces, ensureCityNeighborhoods (só servidor)
     provider-search.ts      queries da busca e da lista de bairros (só servidor)
     ranking.ts              nota ajustada (média bayesiana) e critério de ordenação (puro)
+    reputation.ts           validação da avaliação, cálculo de média/contagem e formatação (puro)
     geo-actions.ts          actions públicas: listStateCities, listCityNeighborhoods, detectCity
     browser-location.ts     navigator.geolocation e Permissions API (só browser)
   proxy.ts                  checagem otimista de cookie nas rotas logadas
@@ -65,15 +66,15 @@ docker-compose.yml
 - Visual quente: primária terracota, neutros quentes, só tema light (sem `.dark`).
 - Tokens em `src/app/globals.css`. Usar sempre os semânticos (`primary`, `muted-foreground`, `destructive`, `success`, `warning`, `rating`), nunca cores cruas tipo `text-red-600`.
 - Fontes: Geist no corpo (`font-sans`), Bricolage Grotesque nos títulos (`font-heading`, aplicado automático em h1–h3).
-- Componentes de domínio em `src/components/` (`logo`, `rating-stars`, `site-header`, `auth-shell`, `sign-out-button`, `form-field`, `choice-chips`, `tag-input`, `provider-card`, `searchable-list`, `searchable-select`); shadcn fica em `src/components/ui/`.
-- Formulários: `FormField` para um `Input` com rótulo/dica/erro; `Field` (mesmo arquivo) para qualquer outro controle (textarea, select) e, com `as="fieldset"`, para grupos. `ChoiceChips` é a seleção múltipla em etiquetas; `TagInput` é a lista de etiquetas digitadas. `SearchableList` é um campo de filtro com lista de seleção única (cidades, bairros); `SearchableSelect` é a mesma lista aberta por um botão no estilo do `Select`. `TagInput` aceita `suggestions` (autocompletar) e mostra "Remover todos" a partir de 5 itens. `ProviderCard` é o card de resultado da busca.
+- Componentes de domínio em `src/components/` (`logo`, `rating-stars`, `site-header`, `auth-shell`, `sign-out-button`, `form-field`, `choice-chips`, `tag-input`, `provider-card`, `searchable-list`, `searchable-select`, `provider-contact`, `provider-reviews`, `review-dialog`); shadcn fica em `src/components/ui/`.
+- Formulários: `FormField` para um `Input` com rótulo/dica/erro; `Field` (mesmo arquivo) para qualquer outro controle (textarea, select) e, com `as="fieldset"`, para grupos. `ChoiceChips` é a seleção múltipla em etiquetas; `TagInput` é a lista de etiquetas digitadas. `SearchableList` é um campo de filtro com lista de seleção única (cidades, bairros); `SearchableSelect` é a mesma lista aberta por um botão no estilo do `Select`. `TagInput` aceita `suggestions` (autocompletar) e mostra "Remover todos" a partir de 5 itens. `ProviderCard` é o card de resultado da busca. `ReputationSummary` (em `provider-reviews`) mostra estrelas, média e contagem, ou "Novo no ServiAqui"; `ProviderReviews` é a seção de avaliações do perfil; `ReviewDialog` é o dialog de avaliar/editar.
 - Vitrine em `/design`: todo componente novo reutilizável entra lá.
 - Toasts com `sonner` (`toast.success(...)`); o `Toaster` já está no layout.
 
 ## Testes
 
 - Unitários só para módulos puros, com `node:test` (`pnpm test`). Arquivo novo de teste entra no script `test` do `package.json`.
-- Roteiros manuais em `docs/testes/` (`autenticacao.md`, `perfil-prestador.md`, `busca.md`), com registro de execução no fim.
+- Roteiros manuais em `docs/testes/` (`autenticacao.md`, `perfil-prestador.md`, `busca.md`, `avaliacao.md`), com registro de execução no fim.
 
 ## Roadmap
 
@@ -121,6 +122,9 @@ pnpm db:generate  # gera migrations SQL (não usado por enquanto)
 - Estado da busca na URL: `servico` sempre; por distância, `raio` e `ordem`; por bairro, `local` (id de `geo_place`). A URL é atualizada com `history.replaceState`.
 - A localização do cliente só é pedida por clique (pin ou "Distância"); ao abrir, só é usada se a permissão já estiver concedida.
 - Telas que mostram bairros trazem o crédito "© OpenStreetMap".
+- Avaliação: tabela `review`, uma por (cliente, prestador); avaliar de novo edita. Só avalia quem está logado, não é o dono e tem `contact_event` com o próprio `user_id` para aquele prestador. Regras e mensagens só em `src/lib/reputation.ts` (`parseReview`), usadas pelo dialog e pela action `submitReview`.
+- `rating_average` e `rating_count` de `provider_profile` são cache: só `submitReview` os grava, recalculando com `computeReputation` sobre todas as notas do prestador na mesma transação (linha do perfil com `for update`). O `seed-demo` grava notas direto, sem linhas em `review`.
+- Avaliador aparece só com primeiro nome e inicial do sobrenome (`reviewerName`).
 - Erros do Better Auth são exibidos via `authErrorMessage` (`src/lib/auth-errors.ts`), nunca `error.message`.
 - Sem provedor de e-mail ainda: o link de reset de senha é apenas logado no console em `src/lib/auth.ts`.
 - Comentários no código só quando realmente necessário.

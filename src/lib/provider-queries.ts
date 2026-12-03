@@ -1,9 +1,17 @@
 import { cache } from "react";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { geoCity, providerProfile, serviceCategory } from "@/db/schema";
+import {
+  contactEvent,
+  geoCity,
+  providerProfile,
+  review,
+  serviceCategory,
+  user,
+} from "@/db/schema";
 import { findMunicipality } from "@/lib/municipalities";
 import { neighborhoodKey } from "@/lib/provider-validation";
+import { reviewerName } from "@/lib/reputation";
 
 export type AreaPrecision = "exact" | "city" | "none";
 
@@ -106,6 +114,8 @@ export const getPublicProviderProfile = cache(async (id: string) => {
       state: true,
       hourlyRateCents: true,
       description: true,
+      ratingAverage: true,
+      ratingCount: true,
     },
     with: {
       services: { columns: {}, with: { category: true } },
@@ -117,3 +127,49 @@ export const getPublicProviderProfile = cache(async (id: string) => {
   const { services, areas, ...profile } = row;
   return { ...profile, services: toServices(services), areas: toAreas(areas) };
 });
+
+export const PUBLIC_REVIEWS_LIMIT = 20;
+
+export async function listProviderReviews(providerId: string) {
+  const rows = await db
+    .select({
+      id: review.id,
+      userId: review.userId,
+      rating: review.rating,
+      comment: review.comment,
+      updatedAt: review.updatedAt,
+      reviewerName: user.name,
+    })
+    .from(review)
+    .innerJoin(user, eq(user.id, review.userId))
+    .where(eq(review.providerId, providerId))
+    .orderBy(desc(review.updatedAt))
+    .limit(PUBLIC_REVIEWS_LIMIT);
+
+  return rows.map(({ reviewerName: name, ...row }) => ({
+    ...row,
+    reviewer: reviewerName(name),
+  }));
+}
+
+export async function getReviewEligibility(providerId: string, userId: string) {
+  const [[contact], [own]] = await Promise.all([
+    db
+      .select({ id: contactEvent.id })
+      .from(contactEvent)
+      .where(
+        and(
+          eq(contactEvent.providerId, providerId),
+          eq(contactEvent.userId, userId),
+        ),
+      )
+      .limit(1),
+    db
+      .select({ rating: review.rating, comment: review.comment })
+      .from(review)
+      .where(and(eq(review.providerId, providerId), eq(review.userId, userId)))
+      .limit(1),
+  ]);
+
+  return { hasContact: contact !== undefined, ownReview: own ?? null };
+}
