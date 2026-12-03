@@ -2,11 +2,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPinIcon } from "lucide-react";
-import { getPublicProviderProfile } from "@/lib/provider-queries";
+import {
+  getPublicProviderProfile,
+  getReviewEligibility,
+  listProviderReviews,
+} from "@/lib/provider-queries";
 import { formatHourlyRate, initials } from "@/lib/provider-validation";
 import { getSession } from "@/lib/session";
 import { SiteHeader } from "@/components/site-header";
 import { ProviderContact } from "@/components/provider-contact";
+import {
+  ProviderReviews,
+  ReputationSummary,
+  type ReviewViewer,
+} from "@/components/provider-reviews";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,6 +58,21 @@ export default async function PublicProviderPage({ params }: PageProps) {
 
   const session = await getSession();
   const isOwner = session?.user.id === profile.userId;
+  const [reviews, eligibility] = await Promise.all([
+    listProviderReviews(profile.id),
+    session && !isOwner
+      ? getReviewEligibility(profile.id, session.user.id)
+      : null,
+  ]);
+  const viewer: ReviewViewer = !session
+    ? { kind: "anonymous" }
+    : isOwner || !eligibility
+      ? { kind: "owner" }
+      : { kind: "client", ...eligibility };
+  const reputation = {
+    ratingAverage: profile.ratingAverage,
+    ratingCount: profile.ratingCount,
+  };
 
   return (
     <>
@@ -71,7 +95,7 @@ export default async function PublicProviderPage({ params }: PageProps) {
                   {profile.city}/{profile.state}
                 </span>
               </p>
-              <Badge variant="secondary">Novo no ServiAqui</Badge>
+              <ReputationSummary reputation={reputation} size="sm" />
             </div>
           </div>
           {isOwner && (
@@ -122,6 +146,14 @@ export default async function PublicProviderPage({ params }: PageProps) {
                 ))}
               </ul>
             </Section>
+
+            <ProviderReviews
+              providerId={profile.id}
+              providerName={profile.displayName}
+              reputation={reputation}
+              reviews={reviews}
+              viewer={viewer}
+            />
           </div>
 
           <aside>
