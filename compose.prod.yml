@@ -40,6 +40,12 @@ services:
       AUTH_ALLOWED_HOSTS: ${AUTH_ALLOWED_HOSTS:-localhost,localhost:*}
       OVERPASS_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}
       GEO_USER_AGENT: ${GEO_USER_AGENT:-}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -57,8 +63,14 @@ services:
       - ./deploy/nginx/proxy.conf:/etc/nginx/proxy.conf:ro
       - ./deploy/nginx/templates:/etc/nginx/templates:ro
       - ./deploy/certs:/etc/nginx/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/nginx-health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
     depends_on:
-      - app
+      app:
+        condition: service_healthy
 
   # Acesso de fora da rede: pnpm prod:tunnel (deploy/tunnel.sh), que também
   # libera o host do túnel em AUTH_ALLOWED_HOSTS.

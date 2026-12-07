@@ -41,6 +41,19 @@ server {
   listen 8080;
   server_name _;
 
+  location = /nginx-health {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  location = /nginx-status {
+    access_log off;
+    allow 127.0.0.1;
+    deny all;
+    stub_status;
+  }
+
   location / {
     include /etc/nginx/proxy.conf;
     proxy_set_header X-Forwarded-Proto https;
