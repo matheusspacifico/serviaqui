@@ -22,6 +22,8 @@ Se os e-mails já existirem de uma execução anterior, apagar os usuários no D
 
 "Nenhuma request" significa: nenhuma linha `POST` nova para `/dashboard/prestador` na aba Network. "Campos obrigatórios" são nome de exibição, telefone, pelo menos um serviço, cidade, UF e pelo menos um bairro.
 
+> Desde a Fase 6 (T6.3) a coluna `phone` é gravada cifrada (`enc:v1:...`). Onde o roteiro pede para conferir `phone` = `11912345678` no banco, conferir que o valor começa com `enc:v1:` e que o telefone aparece certo no formulário de edição. Ver [`nao-funcionais.md`](nao-funcionais.md), CT-147 a CT-150.
+
 ## Cadastro
 
 | ID | Pré-condição | Passos | Resultado esperado | OK / Falhou |
