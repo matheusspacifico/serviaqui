@@ -35,7 +35,8 @@ server {
 }
 
 # Entrada do túnel (serviço "tunnel" do compose), sem porta publicada: o túnel
-# já entrega HTTPS com certificado válido ao visitante.
+# já entrega HTTPS com certificado válido ao visitante. Só o cloudflared chega
+# aqui, então o IP do visitante vem do cabeçalho que a Cloudflare preenche.
 server {
   listen 8080;
   server_name _;
@@ -43,7 +44,7 @@ server {
   location / {
     include /etc/nginx/proxy.conf;
     proxy_set_header X-Forwarded-Proto https;
-    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-For $http_cf_connecting_ip;
     proxy_pass http://app;
     error_page 502 504 = @retry;
   }
@@ -51,7 +52,7 @@ server {
   location @retry {
     include /etc/nginx/proxy.conf;
     proxy_set_header X-Forwarded-Proto https;
-    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-For $http_cf_connecting_ip;
     proxy_pass http://app;
   }
 }

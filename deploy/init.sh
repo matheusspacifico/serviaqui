@@ -13,9 +13,9 @@ BETTER_AUTH_SECRET=$(openssl rand -base64 32)
 APP_REPLICAS=3
 HTTP_PORT=80
 HTTPS_PORT=443
-# Hosts pelos quais o app é acessado (separados por vírgula; aceita curinga).
-# *.trycloudflare.com cobre a URL do túnel (pnpm prod:tunnel).
-AUTH_ALLOWED_HOSTS=localhost,localhost:*,*.trycloudflare.com
+# Hosts pelos quais o app é acessado (separados por vírgula). O host do túnel
+# é incluído aqui por pnpm prod:tunnel.
+AUTH_ALLOWED_HOSTS=localhost,localhost:*
 GEO_USER_AGENT="ServiAqui/0.1 (projeto academico; contato: seu-email@exemplo.com)"
 ENV
   chmod 600 .env.prod

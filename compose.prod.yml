@@ -37,7 +37,7 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/serviaqui
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?rode pnpm prod:init}
-      AUTH_ALLOWED_HOSTS: ${AUTH_ALLOWED_HOSTS:-localhost,localhost:*,*.trycloudflare.com}
+      AUTH_ALLOWED_HOSTS: ${AUTH_ALLOWED_HOSTS:-localhost,localhost:*}
       OVERPASS_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}
       GEO_USER_AGENT: ${GEO_USER_AGENT:-}
     depends_on:
@@ -60,7 +60,8 @@ services:
     depends_on:
       - app
 
-  # Acesso de fora da rede: pnpm prod:tunnel. A URL pública aparece no log.
+  # Acesso de fora da rede: pnpm prod:tunnel (deploy/tunnel.sh), que também
+  # libera o host do túnel em AUTH_ALLOWED_HOSTS.
   tunnel:
     image: cloudflare/cloudflared:latest
     profiles: ["tunnel"]
