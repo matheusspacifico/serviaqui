@@ -2,6 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "buildCommand": "sh deploy/vercel-build.sh",
-  "regions": ["gru1"],
+  "regions": ["iad1"],
   "crons": [{ "path": "/api/cron/retention", "schedule": "0 6 * * *" }]
 }

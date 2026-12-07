@@ -1,11 +1,11 @@
 # Deploy em nuvem (Vercel + Neon)
 
-Como publicar o ServiAqui num endereço fixo, sem depender de um computador ligado: o app na [Vercel](https://vercel.com) (plano Hobby) e o Postgres no [Neon](https://neon.com) (plano Free), os dois na região de São Paulo. Custo: só o domínio, e ele é opcional.
+Como publicar o ServiAqui num endereço fixo, sem depender de um computador ligado: o app na [Vercel](https://vercel.com) (plano Hobby) e o Postgres no [Neon](https://neon.com) (plano Free), os dois na mesma região. Custo: só o domínio, e ele é opcional.
 
 A produção local ([`deploy.md`](deploy.md)) continua valendo: é nela que ficam as réplicas, o nginx e o teste de carga da Fase 6. Os dois ambientes usam o mesmo código.
 
 ```
-visitante ──HTTPS──> Vercel (gru1) ──TLS──> Neon (aws-sa-east-1)
+visitante ──HTTPS──> Vercel (iad1) ──TLS──> Neon (aws-us-east-1)
                         └ cron diário: /api/cron/retention
 ```
 
@@ -14,7 +14,7 @@ visitante ──HTTPS──> Vercel (gru1) ──TLS──> Neon (aws-sa-east-1)
 | Produção local | Na nuvem |
 |---|---|
 | nginx: TLS e balanceamento | A Vercel termina o TLS (certificado automático) e escala as instâncias sozinha |
-| `app` ×3 (imagem Docker `standalone`) | Função Node.js da Vercel em `gru1`; o `Dockerfile` não é usado |
+| `app` ×3 (imagem Docker `standalone`) | Função Node.js da Vercel em `iad1`; o `Dockerfile` não é usado |
 | `db` (container) | Projeto Neon; desliga depois de 5 min ocioso e religa na request seguinte (cerca de 1 s) |
 | `migrate` a cada `prod:up` | `deploy/vercel-build.sh`, a cada deploy de produção: `drizzle-kit push --force`, seed e `encrypt.ts` |
 | `retention` (laço de 24 h) | Cron da Vercel, 1x por dia, em `GET /api/cron/retention` |
@@ -32,7 +32,7 @@ vercel link        # cria o projeto "serviaqui" e liga esta pasta a ele
 vercel git connect # deploy automático a cada push na main
 ```
 
-Também dá para fazer pelo painel: **Add New → Project** e importar o repositório. O `vercel.json` já define o comando de build, a região (`gru1`) e o cron; não é preciso mudar nada nas configurações de build.
+Também dá para fazer pelo painel: **Add New → Project** e importar o repositório. O `vercel.json` já define o comando de build, a região (`iad1`) e o cron; não é preciso mudar nada nas configurações de build.
 
 ### 2. Criar o banco (Neon)
 
@@ -47,7 +47,7 @@ A integração grava as variáveis sozinha. O app usa duas:
 - `DATABASE_URL`: conexão pelo pooler (host com `-pooler`), usada pelo app.
 - `DATABASE_URL_UNPOOLED`: conexão direta, usada só pelo build para aplicar o schema.
 
-Se a região de São Paulo não aparecer no plano Free, usar `aws-us-east-1` e trocar `regions` para `["iad1"]` no `vercel.json`, para o app ficar ao lado do banco.
+O banco publicado hoje (`neon-bisque-bucket`) foi criado em `aws-us-east-1`; por isso o `vercel.json` usa `regions: ["iad1"]`, para o app ficar ao lado do banco. Com um banco em São Paulo, trocar para `["gru1"]`.
 
 ### 3. Variáveis de ambiente
 
@@ -58,7 +58,7 @@ Em **Settings → Environment Variables** (ou `vercel env add NOME production`):
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` |
 | `DATA_ENCRYPTION_KEY` | `openssl rand -base64 32`. **Guardar uma cópia**: sem ela os telefones gravados não podem ser lidos |
 | `CRON_SECRET` | `openssl rand -hex 32`. A Vercel envia esse valor ao chamar o cron |
-| `AUTH_ALLOWED_HOSTS` | Hosts pelos quais o site é acessado, separados por vírgula: `serviaqui.vercel.app` e, com domínio próprio, `seudominio.xyz,www.seudominio.xyz` |
+| `AUTH_ALLOWED_HOSTS` | Hosts pelos quais o site é acessado, separados por vírgula: `serviaqui-one.vercel.app` (o endereço do projeto) e, com domínio próprio, `seudominio.xyz,www.seudominio.xyz` |
 | `GEO_USER_AGENT` | `ServiAqui/0.1 (projeto academico; contato: seu-email@exemplo.com)`, com um contato real. Vazio, os bairros não são carregados do mapa |
 
 Gerar segredos novos: não reaproveitar os do `.env.prod`. `BETTER_AUTH_URL` não é usada (a URL base sai do host da request, limitada a `AUTH_ALLOWED_HOSTS`). O login só funciona nos hosts dessa lista; depois de alterá-la é preciso um novo deploy.
@@ -74,7 +74,7 @@ vercel --prod
 O build de produção aplica o schema, grava as categorias e os bairros de São Carlos e só então roda o `next build`. Conferir:
 
 ```bash
-curl -s https://serviaqui.vercel.app/api/health
+curl -s https://serviaqui-one.vercel.app/api/health
 # {"status":"ok", ..., "database":{"ok":true,"ms":...}}
 ```
 
@@ -122,7 +122,7 @@ O cron é declarado em `vercel.json` (`0 6 * * *`, 3h de Brasília). No plano Ho
 - **Limites do plano gratuito:** Neon Free (100 CU-horas e 5 GB de tráfego por mês, 1 GB de dados; estourando, o banco é suspenso até o mês seguinte) e Vercel Hobby (uso pessoal, não comercial).
 - **Fila do Overpass por instância:** o limite de 1 consulta/s ao mapa vale dentro de cada instância. Com o tráfego de um projeto acadêmico há uma instância só.
 - **Réplicas e balanceamento não aparecem:** a Vercel escala sozinha e não expõe réplicas. A demonstração de queda de réplica, o `X-Served-By` e o teste de carga continuam sendo da produção local.
-- **Operadores:** os dados passam a ficar com a Vercel e o Neon (empresas dos EUA), mesmo com o processamento em São Paulo. Ver [`lgpd.md`](lgpd.md).
+- **Operadores:** os dados passam a ficar com a Vercel e o Neon (empresas dos EUA), hoje em servidores na Virgínia (EUA): é transferência internacional. Ver [`lgpd.md`](lgpd.md).
 
 ## Alternativas consideradas
 

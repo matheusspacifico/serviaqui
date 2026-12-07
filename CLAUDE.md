@@ -69,7 +69,7 @@ docker-compose.yml          Postgres de desenvolvimento
 compose.prod.yml            produção local: db, migrate, app ×N, nginx, retention, tunnel, k6
 Dockerfile                  alvos `runner` (app standalone) e `tools` (schema, seeds, scripts)
 deploy/                     nginx (config e template), init.sh, tunnel.sh, monitor.sh, vercel-build.sh
-vercel.json                 deploy em nuvem: build, região gru1 e cron da retenção
+vercel.json                 deploy em nuvem: build, região (iad1, ao lado do banco) e cron da retenção
 tests/load/                 teste de carga k6
 tests/perf/                 medição da criação de perfil (Playwright)
 ```
