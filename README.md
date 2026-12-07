@@ -141,7 +141,7 @@ Passo a passo, comandos de monitoramento e teste de carga, e o roteiro para a no
 
 ## Deploy em nuvem
 
-O mesmo código roda na Vercel (plano Hobby) com Postgres no Neon (plano Free), os dois em São Paulo, em https://serviaqui-one.vercel.app. O `vercel.json` define o build (`deploy/vercel-build.sh`, que aplica o schema e o seed a cada deploy de produção), a região e o cron diário da anonimização. Passo a passo, variáveis de ambiente e domínio próprio: [`docs/deploy-nuvem.md`](docs/deploy-nuvem.md).
+O mesmo código roda na Vercel (plano Hobby) com Postgres no Neon (plano Free), os dois em São Paulo, em https://www.serviaqui.space. O `vercel.json` define o build (`deploy/vercel-build.sh`, que aplica o schema e o seed a cada deploy de produção), a região e o cron diário da anonimização. Passo a passo, variáveis de ambiente e domínio próprio: [`docs/deploy-nuvem.md`](docs/deploy-nuvem.md).
 
 ```bash
 pnpm cloud:env         # baixa as variáveis de produção para .env.cloud

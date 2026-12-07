@@ -68,4 +68,4 @@ Ordem segue as dependências do cronograma.
 - [x] T6.6 Dockerfile da app + compose com réplicas e nginx como load balancer — AT21–AT22
 - [x] T6.7 Teste de carga (k6) — AT23
 - [x] T6.8 Healthcheck + monitoramento simples — AT24–AT26
-- [ ] T6.9 Deploy em nuvem (Vercel + Neon) com domínio próprio — configuração e guia prontos em `docs/deploy-nuvem.md`; falta publicar
+- [x] T6.9 Deploy em nuvem (Vercel + Neon) com domínio próprio — https://www.serviaqui.space; guia em `docs/deploy-nuvem.md`

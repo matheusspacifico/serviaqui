@@ -9,6 +9,8 @@ visitante ──HTTPS──> Vercel (gru1) ──TLS──> Neon (aws-sa-east-1)
                         └ cron diário: /api/cron/retention
 ```
 
+Publicado em **https://www.serviaqui.space** (`serviaqui.space` redireciona para o `www`). O endereço `*.vercel.app` do projeto foi removido.
+
 ## O que muda em relação à produção local
 
 | Produção local | Na nuvem |
@@ -58,7 +60,7 @@ Em **Settings → Environment Variables** (ou `vercel env add NOME production`):
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` |
 | `DATA_ENCRYPTION_KEY` | `openssl rand -base64 32`. **Guardar uma cópia**: sem ela os telefones gravados não podem ser lidos |
 | `CRON_SECRET` | `openssl rand -hex 32`. A Vercel envia esse valor ao chamar o cron |
-| `AUTH_ALLOWED_HOSTS` | Hosts pelos quais o site é acessado, separados por vírgula: `serviaqui-one.vercel.app` (o endereço do projeto) e, com domínio próprio, `seudominio.xyz,www.seudominio.xyz` |
+| `AUTH_ALLOWED_HOSTS` | Hosts pelos quais o site é acessado, separados por vírgula: o endereço `<projeto>.vercel.app` e, com domínio próprio, `seudominio.xyz,www.seudominio.xyz`. Hoje: `www.serviaqui.space,serviaqui.space` |
 | `GEO_USER_AGENT` | `ServiAqui/0.1 (projeto academico; contato: seu-email@exemplo.com)`, com um contato real. Vazio, os bairros não são carregados do mapa |
 
 Gerar segredos novos: não reaproveitar os do `.env.prod`. `BETTER_AUTH_URL` não é usada (a URL base sai do host da request, limitada a `AUTH_ALLOWED_HOSTS`). O login só funciona nos hosts dessa lista; depois de alterá-la é preciso um novo deploy.
@@ -74,7 +76,7 @@ vercel --prod
 O build de produção aplica o schema, grava as categorias e os bairros de São Carlos e só então roda o `next build`. Conferir:
 
 ```bash
-curl -s https://serviaqui-one.vercel.app/api/health
+curl -s https://www.serviaqui.space/api/health
 # {"status":"ok", ..., "database":{"ok":true,"ms":...}}
 ```
 
