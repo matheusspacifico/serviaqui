@@ -1,11 +1,11 @@
 # Deploy em nuvem (Vercel + Neon)
 
-Como publicar o ServiAqui num endereço fixo, sem depender de um computador ligado: o app na [Vercel](https://vercel.com) (plano Hobby) e o Postgres no [Neon](https://neon.com) (plano Free), os dois na mesma região. Custo: só o domínio, e ele é opcional.
+Como publicar o ServiAqui num endereço fixo, sem depender de um computador ligado: o app na [Vercel](https://vercel.com) (plano Hobby) e o Postgres no [Neon](https://neon.com) (plano Free), os dois na região de São Paulo. Custo: só o domínio, e ele é opcional.
 
 A produção local ([`deploy.md`](deploy.md)) continua valendo: é nela que ficam as réplicas, o nginx e o teste de carga da Fase 6. Os dois ambientes usam o mesmo código.
 
 ```
-visitante ──HTTPS──> Vercel (iad1) ──TLS──> Neon (aws-us-east-1)
+visitante ──HTTPS──> Vercel (gru1) ──TLS──> Neon (aws-sa-east-1)
                         └ cron diário: /api/cron/retention
 ```
 
@@ -14,7 +14,7 @@ visitante ──HTTPS──> Vercel (iad1) ──TLS──> Neon (aws-us-east-1)
 | Produção local | Na nuvem |
 |---|---|
 | nginx: TLS e balanceamento | A Vercel termina o TLS (certificado automático) e escala as instâncias sozinha |
-| `app` ×3 (imagem Docker `standalone`) | Função Node.js da Vercel em `iad1`; o `Dockerfile` não é usado |
+| `app` ×3 (imagem Docker `standalone`) | Função Node.js da Vercel em `gru1`; o `Dockerfile` não é usado |
 | `db` (container) | Projeto Neon; desliga depois de 5 min ocioso e religa na request seguinte (cerca de 1 s) |
 | `migrate` a cada `prod:up` | `deploy/vercel-build.sh`, a cada deploy de produção: `drizzle-kit push --force`, seed e `encrypt.ts` |
 | `retention` (laço de 24 h) | Cron da Vercel, 1x por dia, em `GET /api/cron/retention` |
@@ -32,12 +32,12 @@ vercel link        # cria o projeto "serviaqui" e liga esta pasta a ele
 vercel git connect # deploy automático a cada push na main
 ```
 
-Também dá para fazer pelo painel: **Add New → Project** e importar o repositório. O `vercel.json` já define o comando de build, a região (`iad1`) e o cron; não é preciso mudar nada nas configurações de build.
+Também dá para fazer pelo painel: **Add New → Project** e importar o repositório. O `vercel.json` já define o comando de build, a região (`gru1`) e o cron; não é preciso mudar nada nas configurações de build.
 
 ### 2. Criar o banco (Neon)
 
 ```bash
-vercel integration add neon
+vercel integration add neon --name serviaqui-db --billing-plan free_v3 --meta region=gru1 --meta auth=false
 ```
 
 Ou, no painel do projeto, **Storage → Create Database → Neon**. Escolher o plano **Free** e a região **São Paulo (`aws-sa-east-1`)**: a região do banco não pode ser trocada depois. Ligar o banco ao projeto nos ambientes Production e Preview.
@@ -47,7 +47,7 @@ A integração grava as variáveis sozinha. O app usa duas:
 - `DATABASE_URL`: conexão pelo pooler (host com `-pooler`), usada pelo app.
 - `DATABASE_URL_UNPOOLED`: conexão direta, usada só pelo build para aplicar o schema.
 
-O banco publicado hoje (`neon-bisque-bucket`) foi criado em `aws-us-east-1`; por isso o `vercel.json` usa `regions: ["iad1"]`, para o app ficar ao lado do banco. Com um banco em São Paulo, trocar para `["gru1"]`.
+Sem `--meta region=gru1` a CLI cria o banco nos EUA (`aws-us-east-1`). O banco publicado hoje é o `serviaqui-db`, em São Paulo, ao lado do app (`regions: ["gru1"]` no `vercel.json`).
 
 ### 3. Variáveis de ambiente
 
@@ -122,7 +122,7 @@ O cron é declarado em `vercel.json` (`0 6 * * *`, 3h de Brasília). No plano Ho
 - **Limites do plano gratuito:** Neon Free (100 CU-horas e 5 GB de tráfego por mês, 1 GB de dados; estourando, o banco é suspenso até o mês seguinte) e Vercel Hobby (uso pessoal, não comercial).
 - **Fila do Overpass por instância:** o limite de 1 consulta/s ao mapa vale dentro de cada instância. Com o tráfego de um projeto acadêmico há uma instância só.
 - **Réplicas e balanceamento não aparecem:** a Vercel escala sozinha e não expõe réplicas. A demonstração de queda de réplica, o `X-Served-By` e o teste de carga continuam sendo da produção local.
-- **Operadores:** os dados passam a ficar com a Vercel e o Neon (empresas dos EUA), hoje em servidores na Virgínia (EUA): é transferência internacional. Ver [`lgpd.md`](lgpd.md).
+- **Operadores:** os dados passam a ficar com a Vercel e o Neon (empresas dos EUA), mesmo com o processamento em São Paulo. Ver [`lgpd.md`](lgpd.md).
 
 ## Alternativas consideradas
 
