@@ -18,7 +18,12 @@
     "data:municipalities": "tsx scripts/build-municipalities.ts",
     "data:city": "tsx --env-file=.env scripts/export-city.ts",
     "db:seed:demo": "tsx --env-file=.env src/db/seed-demo.ts",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "prod:init": "sh deploy/init.sh",
+    "prod:up": "docker compose -f compose.prod.yml --env-file .env.prod up -d --build",
+    "prod:down": "docker compose -f compose.prod.yml --env-file .env.prod down",
+    "prod:ps": "docker compose -f compose.prod.yml --env-file .env.prod ps",
+    "prod:logs": "docker compose -f compose.prod.yml --env-file .env.prod logs -f --tail=100"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
