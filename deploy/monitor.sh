@@ -27,7 +27,7 @@ LOG=deploy/logs/monitor.log
 
 check() {
   now=$(date '+%Y-%m-%d %H:%M:%S')
-  out=$(curl -sk --max-time 5 -o /dev/null \
+  out=$(curl -sk --max-time 10 -o /dev/null \
     -w '%{http_code} %{time_total}' "$URL" 2>/dev/null) || out="000 0"
   code=${out% *}
   ms=$(awk "BEGIN { printf \"%d\", ${out#* } * 1000 }")
