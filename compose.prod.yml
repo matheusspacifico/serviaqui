@@ -37,7 +37,7 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/serviaqui
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?rode pnpm prod:init}
-      AUTH_ALLOWED_HOSTS: ${AUTH_ALLOWED_HOSTS:-localhost,localhost:*}
+      AUTH_ALLOWED_HOSTS: ${AUTH_ALLOWED_HOSTS:-localhost,localhost:*,*.trycloudflare.com}
       OVERPASS_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}
       GEO_USER_AGENT: ${GEO_USER_AGENT:-}
     depends_on:
@@ -47,14 +47,27 @@ services:
   nginx:
     image: nginx:1.29-alpine
     restart: unless-stopped
+    environment:
+      HTTPS_PORT: ${HTTPS_PORT:-443}
     ports:
       - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
     volumes:
       - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./deploy/nginx/proxy.conf:/etc/nginx/proxy.conf:ro
-      - ./deploy/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./deploy/nginx/templates:/etc/nginx/templates:ro
+      - ./deploy/certs:/etc/nginx/certs:ro
     depends_on:
       - app
+
+  # Acesso de fora da rede: pnpm prod:tunnel. A URL pública aparece no log.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://nginx:8080
+    depends_on:
+      - nginx
 
 volumes:
   pgdata:

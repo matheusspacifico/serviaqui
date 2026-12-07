@@ -21,9 +21,11 @@
     "db:studio": "drizzle-kit studio",
     "prod:init": "sh deploy/init.sh",
     "prod:up": "docker compose -f compose.prod.yml --env-file .env.prod up -d --build",
-    "prod:down": "docker compose -f compose.prod.yml --env-file .env.prod down",
+    "prod:down": "docker compose -f compose.prod.yml --env-file .env.prod --profile tunnel down",
     "prod:ps": "docker compose -f compose.prod.yml --env-file .env.prod ps",
-    "prod:logs": "docker compose -f compose.prod.yml --env-file .env.prod logs -f --tail=100"
+    "prod:logs": "docker compose -f compose.prod.yml --env-file .env.prod logs -f --tail=100",
+    "prod:tunnel": "docker compose -f compose.prod.yml --env-file .env.prod --profile tunnel up -d tunnel",
+    "prod:url": "docker compose -f compose.prod.yml --env-file .env.prod --profile tunnel logs tunnel | grep -o \"https://[a-z0-9-]*\\.trycloudflare\\.com\" | tail -1"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
