@@ -1,7 +1,7 @@
 # ServiAqui
 
 Marketplace de prestadores de serviço (projeto de faculdade).
-Estado atual: stack, autenticação, design system, perfil do prestador (cadastro/edição em `/dashboard/prestador`, página pública em `/prestador/[id]`), busca geolocalizada em `/buscar` (por distância ou por bairro), contato por WhatsApp ou telefone com registro do evento e avaliação (nota 1–5 e comentário) com reputação no perfil e na busca.
+Estado atual: stack, autenticação, design system, perfil do prestador (cadastro/edição em `/dashboard/prestador`, página pública em `/prestador/[id]`), busca geolocalizada em `/buscar` (por distância ou por bairro), contato por WhatsApp ou telefone com registro do evento, avaliação (nota 1–5 e comentário) com reputação no perfil e na busca, e ambiente de produção local (`compose.prod.yml`: réplicas atrás do nginx com TLS, healthcheck, criptografia de campo e retenção de 90 dias).
 
 ## Stack
 
@@ -18,6 +18,7 @@ Estado atual: stack, autenticação, design system, perfil do prestador (cadastr
 src/
   app/                      rotas (App Router)
     api/auth/[...all]/      route handler do Better Auth
+    api/health/             healthcheck (consulta o banco; 503 se não responder)
     sign-up, sign-in, forgot-password   page.tsx (server) + *-form.tsx (client)
     reset-password
     dashboard/              rota protegida (requireSession)
@@ -33,6 +34,8 @@ src/
     seed.ts                 seed das categorias de serviço e das cidades pré-carregadas (pnpm db:seed)
     seed-demo.ts            prestadores fictícios em São Paulo e Campinas (pnpm db:seed:demo)
     places.ts               liga áreas antigas a geo_place e carrega cidades (pnpm db:places)
+    encrypt.ts              cifra telefones e IPs ainda em texto puro (pnpm db:encrypt)
+    retention.ts            anonimização de 90 dias das sessões (pnpm db:retention)
   data/
     municipalities.json     municípios do Brasil (gerado por scripts/build-municipalities.ts; commitado)
     preloaded-cities.json   bairros de cidades gravados pelo seed, sem consultar o mapa (hoje São Carlos/SP)
@@ -55,10 +58,17 @@ src/
     reputation.ts           validação da avaliação, cálculo de média/contagem e formatação (puro)
     geo-actions.ts          actions públicas: listStateCities, listCityNeighborhoods, detectCity
     browser-location.ts     navigator.geolocation e Permissions API (só browser)
+    crypto.ts               AES-256-GCM de campo: encryptField, decryptField (só servidor)
+    retention.ts            prazo de retenção de localização (puro)
   proxy.ts                  checagem otimista de cookie nas rotas logadas
     utils.ts                helper cn()
 drizzle.config.ts
-docker-compose.yml
+docker-compose.yml          Postgres de desenvolvimento
+compose.prod.yml            produção local: db, migrate, app ×N, nginx, retention, tunnel, k6
+Dockerfile                  alvos `runner` (app standalone) e `tools` (schema, seeds, scripts)
+deploy/                     nginx (config e template), init.sh, tunnel.sh, monitor.sh
+tests/load/                 teste de carga k6
+tests/perf/                 medição da criação de perfil (Playwright)
 ```
 
 ## Design system
@@ -74,7 +84,8 @@ docker-compose.yml
 ## Testes
 
 - Unitários só para módulos puros, com `node:test` (`pnpm test`). Arquivo novo de teste entra no script `test` do `package.json`.
-- Roteiros manuais em `docs/testes/` (`autenticacao.md`, `perfil-prestador.md`, `busca.md`, `avaliacao.md`), com registro de execução no fim.
+- Roteiros manuais em `docs/testes/` (`autenticacao.md`, `perfil-prestador.md`, `busca.md`, `avaliacao.md`, `nao-funcionais.md`), com registro de execução no fim.
+- Carga: `pnpm prod:loadtest` (k6 em container, contra o nginx do compose de produção). Tempo de criação de perfil: `pnpm perf:profile` (usa o Playwright do `@playwright/cli` global).
 
 ## Roadmap
 
@@ -96,6 +107,14 @@ pnpm db:seed:demo # prestadores de demonstração com coordenadas fixas (--clean
 pnpm db:places    # liga áreas sem place_id a geo_place e carrega as cidades dos perfis (--reload recarrega)
 pnpm data:municipalities  # regenera src/data/municipalities.json
 pnpm data:city SP "São Carlos"  # copia os bairros de uma cidade já carregada no banco para src/data/preloaded-cities.json
+pnpm db:encrypt   # cifra o que ainda está em texto puro (idempotente)
+pnpm db:retention # anonimização de 90 dias (--dry-run só conta)
+pnpm prod:init    # gera .env.prod e o certificado TLS (não sobrescreve)
+pnpm prod:up      # sobe a produção local (prod:down, prod:ps, prod:logs)
+pnpm prod:tunnel  # túnel público; grava o host em AUTH_ALLOWED_HOSTS
+pnpm prod:monitor # consulta /api/health e as réplicas a cada 5 s
+pnpm prod:loadtest # k6 (prod:loadtest:smoke para a versão curta)
+pnpm prod:seed:demo / prod:retention  # seed de demonstração e retenção no banco de produção local
 pnpm db:studio    # Drizzle Studio
 pnpm db:generate  # gera migrations SQL (não usado por enquanto)
 ```
@@ -125,6 +144,10 @@ pnpm db:generate  # gera migrations SQL (não usado por enquanto)
 - Avaliação: tabela `review`, uma por (cliente, prestador); avaliar de novo edita. Só avalia quem está logado, não é o dono e tem `contact_event` com o próprio `user_id` para aquele prestador. Regras e mensagens só em `src/lib/reputation.ts` (`parseReview`), usadas pelo dialog e pela action `submitReview`.
 - `rating_average` e `rating_count` de `provider_profile` são cache: só `submitReview` os grava, recalculando com `computeReputation` sobre todas as notas do prestador na mesma transação (linha do perfil com `for update`). O `seed-demo` grava notas direto, sem linhas em `review`.
 - Avaliador aparece só com primeiro nome e inicial do sobrenome (`reviewerName`).
+- Telefone do prestador e IP da sessão são gravados cifrados (`encryptField` de `src/lib/crypto.ts`, AES-256-GCM, chave em `DATA_ENCRYPTION_KEY`). Todo ponto novo que grave `provider_profile.phone` cifra antes; só `getOwnProviderProfile` e `beginContact` decifram. Não comparar nem filtrar por `phone` em SQL.
+- Retenção: IP e user agent das sessões viram `null` 90 dias depois da criação (`src/db/retention.ts`; prazo em `src/lib/retention.ts`). Dado novo de localização de pessoa precisa entrar nessa rotina e em `docs/seguranca-dados.md`.
+- Produção local: detalhes em `docs/deploy.md`. O Better Auth usa `AUTH_ALLOWED_HOSTS` (hosts exatos; a URL base sai do host da request) em vez de `BETTER_AUTH_URL`. Arquivos montados um a um no nginx só são relidos recriando o container (`up -d --force-recreate nginx`).
+- `/api/health` é pública e fica fora do `matcher` do proxy; não deve devolver nada além de estado.
 - Erros do Better Auth são exibidos via `authErrorMessage` (`src/lib/auth-errors.ts`), nunca `error.message`.
 - Sem provedor de e-mail ainda: o link de reset de senha é apenas logado no console em `src/lib/auth.ts`.
 - Comentários no código só quando realmente necessário.

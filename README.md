@@ -2,7 +2,7 @@
 
 Marketplace de prestadores de serviço. Projeto de faculdade.
 
-Nesta etapa o repositório contém a autenticação (cadastro, login, recuperação de senha), o perfil do prestador (cadastro e edição em `/dashboard/prestador`, página pública em `/prestador/[id]`) e a busca de prestadores em `/buscar`, por distância ou por bairro. Contato e avaliação ainda não existem.
+O repositório contém a autenticação (cadastro, login, recuperação de senha), o perfil do prestador (cadastro e edição em `/dashboard/prestador`, página pública em `/prestador/[id]`), a busca de prestadores em `/buscar` (por distância ou por bairro), o contato por WhatsApp ou telefone, a avaliação com reputação e o ambiente de produção local (réplicas atrás do nginx com HTTPS).
 
 ## Stack
 
@@ -37,6 +37,7 @@ cp .env.example .env
 | `DATABASE_URL` | Conexão com o Postgres. O valor do exemplo já aponta pro container do Docker. |
 | `BETTER_AUTH_SECRET` | Chave usada pelo Better Auth. Gere uma com `openssl rand -base64 32`. |
 | `BETTER_AUTH_URL` | URL base da aplicação. Em desenvolvimento, `http://localhost:3000`. |
+| `DATA_ENCRYPTION_KEY` | Chave AES-256 do telefone do prestador e do IP da sessão. Gere com `openssl rand -base64 32`. Trocar a chave torna ilegíveis os telefones já gravados. |
 | `OVERPASS_URL` | Endereço da API Overpass (OpenStreetMap), de onde vêm os bairros de cada cidade. Opcional; o valor do exemplo é o padrão. |
 | `GEO_USER_AGENT` | Identificação do app nas consultas ao Overpass. Troque o contato pelo seu. Vazio, os bairros não são carregados do mapa. |
 
@@ -99,7 +100,9 @@ pnpm build       # build de produção
 pnpm start       # roda o build
 pnpm lint        # ESLint
 pnpm typecheck   # tsc --noEmit
-pnpm test        # testes unitários (perfil do prestador, distância, busca, municípios)
+pnpm test        # testes unitários dos módulos puros de src/lib
+pnpm db:encrypt  # cifra telefones e IPs ainda em texto puro (idempotente)
+pnpm db:retention # anonimização de 90 dias no banco de desenvolvimento (--dry-run só conta)
 pnpm data:municipalities # regenera src/data/municipalities.json (já vem commitado)
 pnpm db:generate # gera migrations SQL a partir do schema (não usado por enquanto)
 ```
@@ -124,6 +127,22 @@ Ainda não há provedor de e-mail configurado: **o link de redefinição de senh
 - **Cidades pré-carregadas:** `src/data/preloaded-cities.json` guarda os bairros de São Carlos/SP (285, extraídos do OpenStreetMap em 13/11/2026). O `pnpm db:seed` grava esses bairros, então a cidade funciona na hora, sem consultar o mapa. Para incluir outra cidade: abrir a cidade em `/buscar` (para carregá-la do mapa) e rodar `pnpm data:city SP "Nome da Cidade"`.
 - **Bairros:** vêm do [OpenStreetMap](https://www.openstreetmap.org/copyright) pela API Overpass, uma consulta por cidade, na primeira vez que alguém precisa dela. O resultado fica nas tabelas `geo_place` e `geo_city` e não é consultado de novo. O Overpass recebe só o código IBGE do município.
 
-## Segurança
+## Produção local (deploy)
 
-Como as senhas são armazenadas: [`docs/seguranca-senhas.md`](docs/seguranca-senhas.md).
+Três réplicas do app atrás do nginx (HTTPS e balanceamento), Postgres, anonimização diária e, se preciso, um túnel público:
+
+```bash
+pnpm prod:init     # gera .env.prod e o certificado
+pnpm prod:up       # sobe tudo em https://localhost
+pnpm prod:tunnel   # opcional: endereço público para acessar de fora
+```
+
+Passo a passo, comandos de monitoramento e teste de carga, e o roteiro para a noite da apresentação: [`docs/deploy.md`](docs/deploy.md). Roteiro de teste dos requisitos não funcionais: [`docs/testes/nao-funcionais.md`](docs/testes/nao-funcionais.md).
+
+Quem já tinha o projeto rodando antes da Fase 6 precisa acrescentar `DATA_ENCRYPTION_KEY` ao `.env` e rodar `pnpm db:encrypt` uma vez, para cifrar os telefones já gravados.
+
+## Segurança e privacidade
+
+- Senhas: [`docs/seguranca-senhas.md`](docs/seguranca-senhas.md).
+- TLS, criptografia AES-256 e anonimização em 90 dias: [`docs/seguranca-dados.md`](docs/seguranca-dados.md).
+- Checklist da LGPD, com o que falta: [`docs/lgpd.md`](docs/lgpd.md).
