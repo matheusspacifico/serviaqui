@@ -1,0 +1,71 @@
+# HTTP só redireciona para HTTPS.
+server {
+  listen 80;
+  server_name _;
+  return 308 https://$host:${HTTPS_PORT}$request_uri;
+}
+
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name _;
+
+  ssl_certificate /etc/nginx/certs/cert.pem;
+  ssl_certificate_key /etc/nginx/certs/key.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_session_cache shared:tls:10m;
+  ssl_session_timeout 1h;
+
+  location / {
+    include /etc/nginx/proxy.conf;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_pass http://app;
+    error_page 502 504 = @retry;
+  }
+
+  # Segunda tentativa: cobre o instante em que uma réplica morta sai da lista
+  # no meio de uma request.
+  location @retry {
+    include /etc/nginx/proxy.conf;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_pass http://app;
+  }
+}
+
+# Entrada do túnel (serviço "tunnel" do compose), sem porta publicada: o túnel
+# já entrega HTTPS com certificado válido ao visitante. Só o cloudflared chega
+# aqui, então o IP do visitante vem do cabeçalho que a Cloudflare preenche.
+server {
+  listen 8080;
+  server_name _;
+
+  location = /nginx-health {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  location = /nginx-status {
+    access_log off;
+    allow 127.0.0.1;
+    deny all;
+    stub_status;
+  }
+
+  location / {
+    include /etc/nginx/proxy.conf;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $http_cf_connecting_ip;
+    proxy_pass http://app;
+    error_page 502 504 = @retry;
+  }
+
+  location @retry {
+    include /etc/nginx/proxy.conf;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $http_cf_connecting_ip;
+    proxy_pass http://app;
+  }
+}

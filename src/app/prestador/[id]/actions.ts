@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { db } from "@/db";
 import { contactEvent, providerProfile, review } from "@/db/schema";
 import { buildPhoneUrl, buildWhatsAppUrl } from "@/lib/contact";
+import { FIELD_CONTEXT, decryptField } from "@/lib/crypto";
 import {
   computeReputation,
   parseReview,
@@ -51,10 +52,9 @@ async function beginContact(
       };
     }
 
+    const phone = decryptField(profile.phone, FIELD_CONTEXT.providerPhone);
     const url =
-      channel === "whatsapp"
-        ? buildWhatsAppUrl(profile.phone)
-        : buildPhoneUrl(profile.phone);
+      channel === "whatsapp" ? buildWhatsAppUrl(phone) : buildPhoneUrl(phone);
     if (!url) {
       return {
         ok: false,

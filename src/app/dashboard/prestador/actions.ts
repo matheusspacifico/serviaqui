@@ -9,6 +9,7 @@ import {
   providerService,
   serviceCategory,
 } from "@/db/schema";
+import { FIELD_CONTEXT, encryptField } from "@/lib/crypto";
 import { ensureCityNeighborhoods, ensurePlaces } from "@/lib/geo-places";
 import { findMunicipality } from "@/lib/municipalities";
 import { listNeighborhoodsAround } from "@/lib/provider-search";
@@ -44,7 +45,11 @@ export async function saveProviderProfile(
       fieldErrors: { city: UNKNOWN_CITY_MESSAGE },
     };
   }
-  const profile = { ...typed, city: municipality.name };
+  const profile = {
+    ...typed,
+    city: municipality.name,
+    phone: encryptField(typed.phone, FIELD_CONTEXT.providerPhone),
+  };
 
   let id: string;
   try {

@@ -1,0 +1,132 @@
+name: serviaqui-prod
+
+# Os logs dos containers (inclusive o de acesso do nginx) são rotacionados:
+# no máximo 3 arquivos de 10 MB por serviço.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  db:
+    logging: *logging
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?rode pnpm prod:init}
+      POSTGRES_DB: serviaqui
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d serviaqui"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    logging: *logging
+    image: serviaqui-prod-tools
+    build:
+      context: .
+      target: tools
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/serviaqui
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?rode pnpm prod:init}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Anonimização de localização (T6.4): roda ao subir e depois uma vez por dia.
+  retention:
+    logging: *logging
+    image: serviaqui-prod-tools
+    build:
+      context: .
+      target: tools
+    restart: unless-stopped
+    init: true
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/serviaqui
+    command: sh -c "while :; do pnpm exec tsx src/db/retention.ts; sleep 86400; done"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  app:
+    logging: *logging
+    build:
+      context: .
+      target: runner
+    restart: unless-stopped
+    deploy:
+      replicas: ${APP_REPLICAS:-3}
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/serviaqui
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?rode pnpm prod:init}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?rode pnpm prod:init}
+      AUTH_ALLOWED_HOSTS: ${AUTH_ALLOWED_HOSTS:-localhost,localhost:*}
+      OVERPASS_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}
+      GEO_USER_AGENT: ${GEO_USER_AGENT:-}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  nginx:
+    logging: *logging
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    environment:
+      HTTPS_PORT: ${HTTPS_PORT:-443}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/nginx/proxy.conf:/etc/nginx/proxy.conf:ro
+      - ./deploy/nginx/templates:/etc/nginx/templates:ro
+      - ./deploy/certs:/etc/nginx/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/nginx-health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      app:
+        condition: service_healthy
+
+  # Acesso de fora da rede: pnpm prod:tunnel (deploy/tunnel.sh), que também
+  # libera o host do túnel em AUTH_ALLOWED_HOSTS.
+  tunnel:
+    logging: *logging
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://nginx:8080
+    depends_on:
+      - nginx
+
+  # Teste de carga: pnpm prod:loadtest. Roda na rede do compose, contra o nginx.
+  k6:
+    logging: *logging
+    image: grafana/k6:latest
+    profiles: ["loadtest"]
+    environment:
+      BASE_URL: https://nginx
+      HOST_HEADER: localhost
+      PROFILE: ${K6_PROFILE:-load}
+    volumes:
+      - ./tests/load:/scripts:ro
+      - ./tests/load/results:/results
+    command: run --summary-export=/results/summary.json /scripts/browse.js
+
+volumes:
+  pgdata:
