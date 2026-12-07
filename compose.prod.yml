@@ -23,6 +23,7 @@ services:
     restart: "no"
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/serviaqui
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?rode pnpm prod:init}
     depends_on:
       db:
         condition: service_healthy
@@ -37,6 +38,7 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/serviaqui
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?rode pnpm prod:init}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?rode pnpm prod:init}
       AUTH_ALLOWED_HOSTS: ${AUTH_ALLOWED_HOSTS:-localhost,localhost:*}
       OVERPASS_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}
       GEO_USER_AGENT: ${GEO_USER_AGENT:-}

@@ -10,10 +10,11 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
 
 # Imagem com o código-fonte e as dependências de desenvolvimento: aplica o
-# schema e roda os seeds (serviço "migrate" do compose).
+# schema, roda os seeds e criptografa o que ainda estiver em texto puro
+# (serviço "migrate" do compose).
 FROM deps AS tools
 COPY . .
-CMD ["sh", "-c", "pnpm exec drizzle-kit push --force && pnpm exec tsx src/db/seed.ts"]
+CMD ["sh", "-c", "pnpm exec drizzle-kit push --force && pnpm exec tsx src/db/seed.ts && pnpm exec tsx src/db/encrypt.ts"]
 
 FROM deps AS builder
 COPY . .

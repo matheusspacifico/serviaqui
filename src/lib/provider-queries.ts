@@ -9,6 +9,7 @@ import {
   serviceCategory,
   user,
 } from "@/db/schema";
+import { FIELD_CONTEXT, decryptField } from "@/lib/crypto";
 import { findMunicipality } from "@/lib/municipalities";
 import { neighborhoodKey } from "@/lib/provider-validation";
 import { reviewerName } from "@/lib/reputation";
@@ -85,6 +86,7 @@ export async function getOwnProviderProfile(userId: string) {
 
   return {
     ...profile,
+    phone: decryptField(profile.phone, FIELD_CONTEXT.providerPhone),
     services: toServices(services),
     cityRecognized,
     cityLoaded: loaded !== undefined,

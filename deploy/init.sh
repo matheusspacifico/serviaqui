@@ -10,6 +10,9 @@ else
   cat > .env.prod <<ENV
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 BETTER_AUTH_SECRET=$(openssl rand -base64 32)
+# Chave AES-256 dos dados sensíveis. Sem ela os telefones gravados não podem
+# ser lidos: guarde uma cópia fora deste computador.
+DATA_ENCRYPTION_KEY=$(openssl rand -base64 32)
 APP_REPLICAS=3
 HTTP_PORT=80
 HTTPS_PORT=443
@@ -20,6 +23,11 @@ GEO_USER_AGENT="ServiAqui/0.1 (projeto academico; contato: seu-email@exemplo.com
 ENV
   chmod 600 .env.prod
   echo ".env.prod criado."
+fi
+
+if ! grep -q '^DATA_ENCRYPTION_KEY=' .env.prod; then
+  echo "DATA_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> .env.prod
+  echo "DATA_ENCRYPTION_KEY acrescentada ao .env.prod."
 fi
 
 mkdir -p deploy/certs

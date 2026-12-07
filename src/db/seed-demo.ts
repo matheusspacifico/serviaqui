@@ -1,6 +1,7 @@
 import { and, eq, inArray, like, notExists, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { FIELD_CONTEXT, encryptField } from "@/lib/crypto";
 import { findMunicipality } from "@/lib/municipalities";
 import { neighborhoodKey } from "@/lib/provider-validation";
 import {
@@ -302,7 +303,10 @@ async function main() {
 
         const profile = {
           displayName: provider.name,
-          phone: `119999900${number(index)}`,
+          phone: encryptField(
+            `119999900${number(index)}`,
+            FIELD_CONTEXT.providerPhone,
+          ),
           phoneIsWhatsapp: true,
           city: municipalityOf(provider.cityKey).name,
           state: STATE,
