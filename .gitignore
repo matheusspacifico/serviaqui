@@ -44,3 +44,4 @@ next-env.d.ts
 # produção local
 /deploy/certs/
 /deploy/logs/
+/tests/load/results/

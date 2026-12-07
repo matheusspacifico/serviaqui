@@ -82,5 +82,18 @@ services:
     depends_on:
       - nginx
 
+  # Teste de carga: pnpm prod:loadtest. Roda na rede do compose, contra o nginx.
+  k6:
+    image: grafana/k6:latest
+    profiles: ["loadtest"]
+    environment:
+      BASE_URL: https://nginx
+      HOST_HEADER: localhost
+      PROFILE: ${K6_PROFILE:-load}
+    volumes:
+      - ./tests/load:/scripts:ro
+      - ./tests/load/results:/results
+    command: run --summary-export=/results/summary.json /scripts/browse.js
+
 volumes:
   pgdata:
