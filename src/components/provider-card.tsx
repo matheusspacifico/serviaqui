@@ -3,6 +3,7 @@ import { MapPinIcon } from "lucide-react";
 import { cn } from "cn";
 import { formatDistance } from "@/lib/geo";
 import { formatHourlyRate, initials } from "@/lib/provider-validation";
+import { formatRating } from "@/lib/reputation";
 import type { ProviderSearchItem } from "@/lib/search-validation";
 import { RatingStars } from "@/components/rating-stars";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -59,8 +60,7 @@ export function ProviderCard({ provider, highlightSlug }: ProviderCardProps) {
           {provider.ratingCount > 0 && provider.ratingAverage !== null ? (
             <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
               <RatingStars value={provider.ratingAverage} size="sm" />
-              {provider.ratingAverage.toFixed(1).replace(".", ",")} (
-              {provider.ratingCount})
+              {formatRating(provider.ratingAverage)} ({provider.ratingCount})
             </span>
           ) : (
             <Badge variant="outline">Novo no ServiAqui</Badge>

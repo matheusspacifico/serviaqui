@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { Logo } from "@/components/logo";
 import { ProviderCard, ProviderCardSkeleton } from "@/components/provider-card";
+import {
+  ProviderReviews,
+  ReputationSummary,
+} from "@/components/provider-reviews";
 import { Field, FormField } from "@/components/form-field";
 import { RatingStars } from "@/components/rating-stars";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -77,6 +81,24 @@ const cardExamples = [
     distanceKm: null,
     ratingAverage: 4.5,
     ratingCount: 8,
+  },
+];
+
+const reviewExamples = [
+  {
+    id: "avaliacao-1",
+    rating: 5,
+    comment:
+      "Chegou no horário, explicou o problema e deixou tudo limpo. Recomendo.",
+    reviewer: "Maria S.",
+    updatedAt: new Date("2026-11-20T15:00:00Z"),
+  },
+  {
+    id: "avaliacao-2",
+    rating: 4,
+    comment: null,
+    reviewer: "João P.",
+    updatedAt: new Date("2026-11-02T12:00:00Z"),
   },
 ];
 
@@ -270,6 +292,37 @@ export default function DesignPage() {
             <ProviderCardSkeleton />
           </li>
         </ul>
+      </Section>
+
+      <Separator />
+
+      <Section title="Avaliações (ReputationSummary, ProviderReviews, ReviewDialog)">
+        <p className="text-sm text-muted-foreground">
+          Resumo com e sem avaliações; seção do perfil público com o botão que
+          abre o dialog de avaliação. Aqui o envio é recusado, porque o perfil
+          de exemplo não existe.
+        </p>
+        <div className="flex flex-wrap items-center gap-4">
+          <ReputationSummary
+            reputation={{ ratingAverage: 4.67, ratingCount: 3 }}
+          />
+          <ReputationSummary
+            reputation={{ ratingAverage: 5, ratingCount: 1 }}
+            size="sm"
+          />
+          <ReputationSummary
+            reputation={{ ratingAverage: null, ratingCount: 0 }}
+          />
+        </div>
+        <div className="max-w-2xl">
+          <ProviderReviews
+            providerId="exemplo"
+            providerName="Carlos Elétrica"
+            reputation={{ ratingAverage: 4.5, ratingCount: 2 }}
+            reviews={reviewExamples}
+            viewer={{ kind: "client", hasContact: true, ownReview: null }}
+          />
+        </div>
       </Section>
 
       <Separator />
