@@ -60,11 +60,11 @@ Ordem segue as dependências do cronograma.
 
 ## Fase 6 — Requisitos não funcionais
 
-- [ ] T6.1 Medir e garantir criação de perfil < 30s — AT27–AT29
-- [ ] T6.2 TLS no deploy (HTTPS) — AT30
-- [ ] T6.3 Criptografia AES-256 de dados sensíveis (telefone, localização) — AT31
-- [ ] T6.4 Anonimização de localização após 90 dias — AT32
-- [ ] T6.5 Checklist de conformidade LGPD — AT33
-- [ ] T6.6 Dockerfile da app + compose com réplicas e nginx como load balancer — AT21–AT22
-- [ ] T6.7 Teste de carga (k6) — AT23
-- [ ] T6.8 Healthcheck + monitoramento simples — AT24–AT26
+- [x] T6.1 Medir e garantir criação de perfil < 30s — AT27–AT29
+- [x] T6.2 TLS no deploy (HTTPS) — AT30
+- [x] T6.3 Criptografia AES-256 de dados sensíveis (telefone, localização) — AT31
+- [x] T6.4 Anonimização de localização após 90 dias — AT32
+- [x] T6.5 Checklist de conformidade LGPD — AT33
+- [x] T6.6 Dockerfile da app + compose com réplicas e nginx como load balancer — AT21–AT22
+- [x] T6.7 Teste de carga (k6) — AT23
+- [x] T6.8 Healthcheck + monitoramento simples — AT24–AT26
