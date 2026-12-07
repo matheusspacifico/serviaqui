@@ -1,7 +1,7 @@
 # ServiAqui
 
 Marketplace de prestadores de serviço (projeto de faculdade).
-Estado atual: stack, autenticação, design system, perfil do prestador (cadastro/edição em `/dashboard/prestador`, página pública em `/prestador/[id]`), busca geolocalizada em `/buscar` (por distância ou por bairro), contato por WhatsApp ou telefone com registro do evento, avaliação (nota 1–5 e comentário) com reputação no perfil e na busca, e ambiente de produção local (`compose.prod.yml`: réplicas atrás do nginx com TLS, healthcheck, criptografia de campo e retenção de 90 dias).
+Estado atual: stack, autenticação, design system, perfil do prestador (cadastro/edição em `/dashboard/prestador`, página pública em `/prestador/[id]`), busca geolocalizada em `/buscar` (por distância ou por bairro), contato por WhatsApp ou telefone com registro do evento, avaliação (nota 1–5 e comentário) com reputação no perfil e na busca, ambiente de produção local (`compose.prod.yml`: réplicas atrás do nginx com TLS, healthcheck, criptografia de campo e retenção de 90 dias) e configuração de deploy em nuvem (Vercel + Neon; `vercel.json`).
 
 ## Stack
 
@@ -19,6 +19,7 @@ src/
   app/                      rotas (App Router)
     api/auth/[...all]/      route handler do Better Auth
     api/health/             healthcheck (consulta o banco; 503 se não responder)
+    api/cron/retention/     retenção diária na nuvem (cron da Vercel; exige CRON_SECRET)
     sign-up, sign-in, forgot-password   page.tsx (server) + *-form.tsx (client)
     reset-password
     dashboard/              rota protegida (requireSession)
@@ -60,13 +61,15 @@ src/
     browser-location.ts     navigator.geolocation e Permissions API (só browser)
     crypto.ts               AES-256-GCM de campo: encryptField, decryptField (só servidor)
     retention.ts            prazo de retenção de localização (puro)
+    retention-job.ts        runRetention: a anonimização em si (só servidor)
   proxy.ts                  checagem otimista de cookie nas rotas logadas
     utils.ts                helper cn()
 drizzle.config.ts
 docker-compose.yml          Postgres de desenvolvimento
 compose.prod.yml            produção local: db, migrate, app ×N, nginx, retention, tunnel, k6
 Dockerfile                  alvos `runner` (app standalone) e `tools` (schema, seeds, scripts)
-deploy/                     nginx (config e template), init.sh, tunnel.sh, monitor.sh
+deploy/                     nginx (config e template), init.sh, tunnel.sh, monitor.sh, vercel-build.sh
+vercel.json                 deploy em nuvem: build, região gru1 e cron da retenção
 tests/load/                 teste de carga k6
 tests/perf/                 medição da criação de perfil (Playwright)
 ```
@@ -115,6 +118,8 @@ pnpm prod:tunnel  # túnel público; grava o host em AUTH_ALLOWED_HOSTS
 pnpm prod:monitor # consulta /api/health e as réplicas a cada 5 s
 pnpm prod:loadtest # k6 (prod:loadtest:smoke para a versão curta)
 pnpm prod:seed:demo / prod:retention  # seed de demonstração e retenção no banco de produção local
+pnpm cloud:env    # baixa as variáveis de produção da Vercel para .env.cloud
+pnpm cloud:seed:demo / cloud:retention  # o mesmo, no banco da nuvem (usa .env.cloud)
 pnpm db:studio    # Drizzle Studio
 pnpm db:generate  # gera migrations SQL (não usado por enquanto)
 ```
@@ -145,8 +150,9 @@ pnpm db:generate  # gera migrations SQL (não usado por enquanto)
 - `rating_average` e `rating_count` de `provider_profile` são cache: só `submitReview` os grava, recalculando com `computeReputation` sobre todas as notas do prestador na mesma transação (linha do perfil com `for update`). O `seed-demo` grava notas direto, sem linhas em `review`.
 - Avaliador aparece só com primeiro nome e inicial do sobrenome (`reviewerName`).
 - Telefone do prestador e IP da sessão são gravados cifrados (`encryptField` de `src/lib/crypto.ts`, AES-256-GCM, chave em `DATA_ENCRYPTION_KEY`). Todo ponto novo que grave `provider_profile.phone` cifra antes; só `getOwnProviderProfile` e `beginContact` decifram. Não comparar nem filtrar por `phone` em SQL.
-- Retenção: IP e user agent das sessões viram `null` 90 dias depois da criação (`src/db/retention.ts`; prazo em `src/lib/retention.ts`). Dado novo de localização de pessoa precisa entrar nessa rotina e em `docs/seguranca-dados.md`.
+- Retenção: IP e user agent das sessões viram `null` 90 dias depois da criação (`runRetention` em `src/lib/retention-job.ts`, chamada pelo script `src/db/retention.ts` e pela rota do cron; prazo em `src/lib/retention.ts`). Dado novo de localização de pessoa precisa entrar nessa rotina e em `docs/seguranca-dados.md`.
 - Produção local: detalhes em `docs/deploy.md`. O Better Auth usa `AUTH_ALLOWED_HOSTS` (hosts exatos; a URL base sai do host da request) em vez de `BETTER_AUTH_URL`. Arquivos montados um a um no nginx só são relidos recriando o container (`up -d --force-recreate nginx`).
+- Deploy em nuvem: detalhes em `docs/deploy-nuvem.md`. Na Vercel o build é `deploy/vercel-build.sh` (em produção aplica schema, seed e `encrypt.ts` por `DATABASE_URL_UNPOOLED` antes do `next build`), `output: "standalone"` fica desligado (`process.env.VERCEL`) e o `Dockerfile` não é usado. `/api/cron/retention` só responde com `Authorization: Bearer $CRON_SECRET` e não devolve nada além de contagens.
 - `/api/health` é pública e fica fora do `matcher` do proxy; não deve devolver nada além de estado.
 - Erros do Better Auth são exibidos via `authErrorMessage` (`src/lib/auth-errors.ts`), nunca `error.message`.
 - Sem provedor de e-mail ainda: o link de reset de senha é apenas logado no console em `src/lib/auth.ts`.

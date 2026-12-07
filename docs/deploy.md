@@ -8,6 +8,8 @@ visitante ──HTTPS──> túnel (opcional) ─┐
 este computador ──HTTPS :443 ──────────┘              └ retention (1x por dia)
 ```
 
+Para publicar num endereço fixo, sem depender de um computador ligado, ver [`deploy-nuvem.md`](deploy-nuvem.md) (Vercel + Neon).
+
 ## Subir
 
 ```bash
@@ -78,7 +80,7 @@ Sobe um [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-o
 - O endereço **muda toda vez que o túnel sobe**. Rodar `pnpm prod:tunnel` de novo mostra o novo.
 - O endereço pode levar cerca de um minuto para resolver no DNS depois de criado.
 - O quick tunnel não tem garantia de disponibilidade e limita requisições simultâneas: serve para a apresentação, não para o teste de carga (que roda dentro da rede do compose).
-- Para um endereço fixo, a alternativa é um túnel nomeado da Cloudflare num domínio próprio ou outro serviço (ngrok, Tailscale Funnel): basta apontá-lo para `http://nginx:8080` e pôr o host em `AUTH_ALLOWED_HOSTS`.
+- Para um endereço fixo, o caminho mais simples é o [deploy em nuvem](deploy-nuvem.md). Mantendo este computador como servidor, a alternativa é um túnel nomeado da Cloudflare num domínio próprio ou outro serviço (ngrok, Tailscale Funnel): basta apontá-lo para `http://nginx:8080` e pôr o host em `AUTH_ALLOWED_HOSTS`.
 
 ## Na noite da apresentação
 

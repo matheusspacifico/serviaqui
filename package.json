@@ -32,6 +32,9 @@
     "db:encrypt": "tsx --env-file=.env src/db/encrypt.ts",
     "db:retention": "tsx --env-file=.env src/db/retention.ts",
     "perf:profile": "NODE_PATH=$(npm root -g 2>/dev/null)/@playwright/cli/node_modules node tests/perf/profile-creation.cjs",
+    "cloud:env": "vercel env pull .env.cloud --environment=production --yes",
+    "cloud:seed:demo": "tsx --env-file=.env.cloud src/db/seed-demo.ts",
+    "cloud:retention": "tsx --env-file=.env.cloud src/db/retention.ts",
     "prod:retention": "docker compose -f compose.prod.yml --env-file .env.prod run --rm migrate pnpm exec tsx src/db/retention.ts"
   },
   "dependencies": {
@@ -61,6 +64,9 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": "24.x"
   },
   "packageManager": "pnpm@10.33.0"
 }

@@ -2,7 +2,7 @@
 
 Marketplace de prestadores de serviço. Projeto de faculdade.
 
-O repositório contém a autenticação (cadastro, login, recuperação de senha), o perfil do prestador (cadastro e edição em `/dashboard/prestador`, página pública em `/prestador/[id]`), a busca de prestadores em `/buscar` (por distância ou por bairro), o contato por WhatsApp ou telefone, a avaliação com reputação e o ambiente de produção local (réplicas atrás do nginx com HTTPS).
+O repositório contém a autenticação (cadastro, login, recuperação de senha), o perfil do prestador (cadastro e edição em `/dashboard/prestador`, página pública em `/prestador/[id]`), a busca de prestadores em `/buscar` (por distância ou por bairro), o contato por WhatsApp ou telefone, a avaliação com reputação o ambiente de produção local (réplicas atrás do nginx com HTTPS) e a configuração para deploy em nuvem (Vercel + Neon).
 
 ## Stack
 
@@ -138,6 +138,16 @@ pnpm prod:tunnel   # opcional: endereço público para acessar de fora
 ```
 
 Passo a passo, comandos de monitoramento e teste de carga, e o roteiro para a noite da apresentação: [`docs/deploy.md`](docs/deploy.md). Roteiro de teste dos requisitos não funcionais: [`docs/testes/nao-funcionais.md`](docs/testes/nao-funcionais.md).
+
+## Deploy em nuvem
+
+O mesmo código roda na Vercel (plano Hobby) com Postgres no Neon (plano Free), os dois em São Paulo. O `vercel.json` define o build (`deploy/vercel-build.sh`, que aplica o schema e o seed a cada deploy de produção), a região e o cron diário da anonimização. Passo a passo, variáveis de ambiente e domínio próprio: [`docs/deploy-nuvem.md`](docs/deploy-nuvem.md).
+
+```bash
+pnpm cloud:env         # baixa as variáveis de produção para .env.cloud
+pnpm cloud:seed:demo   # prestadores de demonstração no banco da nuvem
+pnpm cloud:retention   # anonimização de 90 dias na hora
+```
 
 Quem já tinha o projeto rodando antes da Fase 6 precisa acrescentar `DATA_ENCRYPTION_KEY` ao `.env` e rodar `pnpm db:encrypt` uma vez, para cifrar os telefones já gravados.
 

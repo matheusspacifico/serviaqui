@@ -65,7 +65,7 @@ Legenda: ✅ atendido · 🟡 parcial · ❌ não atendido.
 
 | Item | Estado | Evidência / o que falta |
 |---|---|---|
-| Localização anonimizada em 90 dias | ✅ | Serviço `retention` — [`seguranca-dados.md`](seguranca-dados.md) |
+| Localização anonimizada em 90 dias | ✅ | Serviço `retention` (produção local) ou cron diário (nuvem) — [`seguranca-dados.md`](seguranca-dados.md) |
 | Sessões expiradas apagadas | ✅ | Mesmo serviço |
 | Prazo para os demais dados | ❌ | Conta, perfil, eventos de contato e avaliações ficam por tempo indeterminado; contas inativas não são removidas |
 
@@ -76,6 +76,7 @@ Legenda: ✅ atendido · 🟡 parcial · ❌ não atendido.
 | OpenStreetMap / Overpass | ✅ | Recebe só o código IBGE do município; nenhum dado de pessoa |
 | WhatsApp | ✅ | O app só monta o link `wa.me`; quem abre a conversa é o cliente, no aparelho dele |
 | Cloudflare (túnel) | 🟡 | Quando o túnel está ligado, todo o tráfego passa pela Cloudflare (EUA): é transferência internacional e ela atua como operadora. Não há contrato nem aviso ao usuário |
+| Vercel e Neon (deploy em nuvem) | 🟡 | No deploy em nuvem ([`deploy-nuvem.md`](deploy-nuvem.md)) o app roda na Vercel e o banco fica no Neon, ambos na região de São Paulo. São empresas dos EUA atuando como operadoras, nos termos padrão de cada uma; não há aviso ao usuário |
 | Fontes do Google (Geist, Bricolage) | ✅ | `next/font` baixa no build e serve do próprio app; o navegador não contata o Google |
 
 ### Governança (arts. 37, 41 e 48)
